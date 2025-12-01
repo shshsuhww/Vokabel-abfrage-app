@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title>Vokabeltrainer mit Foto-OCR</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Tesseract.js für OCR -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --bg: #f5f5f7;
+      --fg: #0f172a;
+      --accent: #2563eb;
+      --border: #e5e7eb;
+      --card: #ffffff;
+      --muted: #6b7280;
+      --danger: #ef4444;
+      --radius-lg: 18px;
+      --radius-md: 10px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui,-apple-system,BlinkMacSystemFont,"SF Pro Text",Segoe UI,sans-serif;
+      background: radial-gradient(circle at top, #e5edff 0, #f5f5f7 45%, #f5f5f7 100%);
+      color: var(--fg);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 980px;
+      margin: 24px;
+      background: rgba(255,255,255,0.9);
+      backdrop-filter: blur(16px);
+      border-radius: 24px;
+      border: 1px solid rgba(148,163,184,0.3);
+      box-shadow: 0 18px 50px rgba(15,23,42,0.18);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      padding: 16px 20px 10px;
+      border-bottom: 1px solid rgba(148,163,184,0.25);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .logo-pill {
+      width: 40px;
+      height: 40px;
+      border-radius: 999px;
+      background: rgba(37,99,235,0.08);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 18px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 20px;
+      letter-spacing: -0.03em;
+    }
+    header p {
+      margin: 2px 0 0;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .badge {
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #f9fafb;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    main {
+      padding: 16px 16px 18px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: 12px;
+    }
+
+    @media (max-width: 900px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+      .app { margin: 12px; }
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius-lg);
+      border: 1px solid rgba(148,163,184,0.2);
+      padding: 16px 16px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .card-title {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      align-items: center;
+    }
+    .card-title h2 {
+      margin: 0;
+      font-size: 15px;
+      display:flex;
+      flex-direction:column;
+      gap:2px;
+    }
+    .card-title h2 span.sub {
+      font-size: 11px;
+      font-weight: 400;
+      color: var(--muted);
+    }
+
+    label {
+      font-size: 12px;
+      font-weight: 500;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    input[type="text"],
+    input[type="file"],
+    textarea {
+      font: inherit;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      padding: 7px 9px;
+      background: #f9fafb;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+      font-size: 13px;
+    }
+    input[type="file"] {
+      padding: 6px 9px;
+      font-size: 11px;
+    }
+    textarea {
+      min-height: 80px;
+      resize: vertical;
+    }
+
+    input:focus,
+    textarea:focus {
+      border-color: var(--accent);
+      background:#fff;
+      box-shadow:0 0 0 1px rgba(37,99,235,0.25);
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+      gap: 8px;
+    }
+    @media (max-width: 600px) {
+      .row { grid-template-columns:1fr; }
+    }
+
+    button {
+      font: inherit;
+      border-radius: 999px;
+      padding: 7px 14px;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items:center;
+      justify-content:center;
+      gap:6px;
+      white-space: nowrap;
+      transition: transform 0.08s, box-shadow 0.12s, background 0.12s, opacity 0.12s;
+    }
+    button:active {
+      transform: translateY(1px) scale(0.99);
+      box-shadow:none;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      box-shadow:0 8px 18px rgba(37,99,235,0.38);
+      font-size: 13px;
+    }
+    .btn-secondary {
+      background:#f3f4f6;
+      color: var(--fg);
+      border:1px solid var(--border);
+      font-size: 12px;
+    }
+    .btn-danger {
+      background: var(--danger);
+      color:#fff;
+      font-size: 12px;
+    }
+    .btn-ghost {
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    button:disabled {
+      opacity:0.5;
+      cursor:default;
+      box-shadow:none;
+    }
+
+    .hint {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .list {
+      border-radius: var(--radius-md);
+      border: 1px dashed var(--border);
+      background:#f9fafb;
+      padding: 7px 9px;
+      font-size: 11px;
+      max-height: 190px;
+      overflow:auto;
+    }
+    .list-empty {
+      color: var(--muted);
+      font-style: italic;
+    }
+    .list ul {
+      list-style:none;
+      margin:0;
+      padding:0;
+      display:flex;
+      flex-direction:column;
+      gap:5px;
+    }
+    .list li {
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:6px;
+    }
+    .term {
+      font-weight: 600;
+    }
+    .pill {
+      font-size: 10px;
+      padding:2px 7px;
+      border-radius:999px;
+      border:1px solid var(--border);
+      background:#fff;
+      color: var(--muted);
+    }
+
+    footer {
+      border-top:1px solid rgba(148,163,184,0.25);
+      padding:7px 14px 9px;
+      font-size:10px;
+      color:var(--muted);
+      display:flex;
+      justify-content:space-between;
+      gap:8px;
+      flex-wrap:wrap;
+    }
+
+    /* QUIZ OVERLAY: Vollbild, nur Vokabel */
+    #quiz-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at top, #020617 0, #020617 40%, #020617 100%);
+      color: #e5e7eb;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+    }
+    .quiz-inner {
+      width: 100%;
+      max-width: 520px;
+      margin: 16px;
+      border-radius: 22px;
+      border:1px solid rgba(148,163,184,0.4);
+      background: radial-gradient(circle at top left,#111827 0,#020617 50%,#020617 100%);
+      box-shadow:0 25px 70px rgba(0,0,0,0.7);
+      padding: 20px 18px 16px;
+      display:flex;
+      flex-direction:column;
+      gap:14px;
+      position:relative;
+    }
+    .quiz-header {
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      font-size:11px;
+      color:#9ca3af;
+    }
+    .quiz-header strong {
+      color:#e5e7eb;
+    }
+    .quiz-body {
+      flex:1;
+      display:flex;
+      flex-direction:column;
+      justify-content:center;
+      gap:10px;
+      text-align:center;
+    }
+    .quiz-label {
+      font-size:11px;
+      text-transform:uppercase;
+      letter-spacing:0.16em;
+      color:#9ca3af;
+    }
+    .quiz-word {
+      font-size: clamp(26px, 5vw, 32px);
+      font-weight:700;
+      letter-spacing:-0.05em;
+      color:#f9fafb;
+    }
+    .quiz-image {
+      margin:8px auto 0;
+      max-height:180px;
+      max-width:100%;
+      border-radius:16px;
+      border:1px solid rgba(148,163,184,0.5);
+      object-fit:cover;
+      box-shadow:0 18px 45px rgba(0,0,0,0.7);
+      background:#020617;
+    }
+    .quiz-translation {
+      margin-top:10px;
+      display:inline-flex;
+      align-self:center;
+      padding:7px 14px;
+      border-radius:999px;
+      background:#f9fafb;
+      color:#020617;
+      font-size:14px;
+      font-weight:500;
+      box-shadow:0 14px 30px rgba(0,0,0,0.9);
+    }
+    .quiz-footer {
+      display:flex;
+      justify-content:space-between;
+      gap:8px;
+      flex-wrap:wrap;
+      align-items:center;
+      font-size:11px;
+      color:#9ca3af;
+    }
+    .quiz-actions {
+      display:flex;
+      gap:6px;
+      flex-wrap:wrap;
+    }
+    .btn-quiz-main {
+      background:#f97316;
+      color:#111827;
+      box-shadow:0 10px 24px rgba(249,115,22,0.7);
+      font-size:13px;
+    }
+    .btn-quiz-good {
+      background:#22c55e;
+      color:#022c22;
+      box-shadow:0 10px 24px rgba(34,197,94,0.7);
+      font-size:13px;
+    }
+    .btn-quiz-bad {
+      background:#f97316;
+      color:#111827;
+      box-shadow:0 10px 24px rgba(249,115,22,0.7);
+      font-size:13px;
+    }
+    .btn-quiz-ghost {
+      background:transparent;
+      border:1px solid rgba(148,163,184,0.6);
+      color:#e5e7eb;
+      font-size:11px;
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">
+      <div class="logo-pill">V</div>
+      <div>
+        <h1>Vokabeltrainer Foto</h1>
+        <p>Vokabeln per Foto erfassen, automatisch erkennen und im Vollbild abfragen.</p>
+      </div>
+    </div>
+    <div class="badge" id="badge-count">0 Vokabeln gespeichert</div>
+  </header>
+
+  <main>
+    <!-- LINKS: OCR & manuelle Eingabe -->
+    <section class="card">
+      <div class="card-title">
+        <h2>
+          Vokabeln erfassen
+          <span class="sub">Foto der Buchseite + automatische Erkennung</span>
+        </h2>
+      </div>
+
+      <label>
+        Foto der Buchseite (Bilddatei)
+        <input type="file" id="page-image" accept="image/*" />
+      </label>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <span class="hint">
+          Ideal: jede Zeile im Format <strong>Wort - Bedeutung</strong> (z.B. <em>dog - Hund</em>).
+        </span>
+        <button id="btn-ocr" class="btn-secondary">Bild auswerten (OCR)</button>
+      </div>
+
+      <label>
+        Erkannter Text (bearbeitbar)
+        <textarea id="ocr-text" placeholder="Hier erscheint der erkannte Text. Du kannst ihn vor dem Import korrigieren."></textarea>
+      </label>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <span class="hint">
+          Beim Import wird jede Zeile nach <code>-</code>, <code>:</code> oder <code>;</code> als Trennzeichen analysiert.
+        </span>
+        <button id="btn-import" class="btn-primary">Zeilen als Vokabeln übernehmen</button>
+      </div>
+
+      <hr style="border:none;border-top:1px solid #e5e7eb;margin:6px 0 4px;" />
+
+      <div class="row">
+        <label>
+          Fremdsprache (manuell)
+          <input type="text" id="manual-foreign" placeholder="z.B. dog" />
+        </label>
+        <label>
+          Bedeutung / Übersetzung
+          <input type="text" id="manual-native" placeholder="z.B. Hund" />
+        </label>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:6px;">
+        <button id="btn-manual-add" class="btn-secondary">+ Vokabel hinzufügen</button>
+        <button id="btn-clear-all" class="btn-danger">Alles löschen</button>
+      </div>
+    </section>
+
+    <!-- RECHTS: Übersicht & Abfrage-Start -->
+    <section class="card">
+      <div class="card-title">
+        <h2>
+          Vokabelliste & Abfrage
+          <span class="sub">Speicherstatus & Einstieg in den Abfragemodus</span>
+        </h2>
+      </div>
+
+      <div>
+        <div class="hint" style="margin-bottom:4px;">Gespeicherte Vokabeln</div>
+        <div class="list" id="vocab-list">
+          <div class="list-empty">
+            Noch keine Vokabeln gespeichert. Erfasse links ein Foto oder füge manuell Vokabeln hinzu.
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px;">
+        <div class="hint">
+          Abfrage-Modus: Vollbild, nur eine Vokabel auf dem Screen. Ideal zum fokussierten Lernen.
+        </div>
+        <button id="btn-start-quiz" class="btn-primary">Abfrage starten</button>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div>Vokabeltrainer Foto – läuft komplett lokal im Browser.</div>
+    <div>Status: <span id="footer-status">bereit</span></div>
+  </footer>
+</div>
+
+<!-- QUIZ VOLLbild-OVERLAY -->
+<div id="quiz-overlay">
+  <div class="quiz-inner">
+    <div class="quiz-header">
+      <span>Runde: <strong><span id="quiz-pos">0</span>/<span id="quiz-total">0</span></strong></span>
+      <span>Gewusst: <strong id="quiz-known">0</strong> · Nicht gewusst: <strong id="quiz-unknown">0</strong></span>
+    </div>
+
+    <div class="quiz-body" id="quiz-body">
+      <div id="quiz-empty" style="font-size:13px;color:#9ca3af;">
+        Keine Vokabeln vorhanden. Schließe die Abfrage, erfasse Vokabeln und starte erneut.
+      </div>
+
+      <div id="quiz-active" style="display:none;">
+        <div class="quiz-label" id="quiz-label">Fremdsprache → Bedeutung</div>
+        <div class="quiz-word" id="quiz-word">Hund</div>
+        <img id="quiz-image" class="quiz-image" src="" alt="" style="display:none;" />
+        <div id="quiz-translation" class="quiz-translation" style="display:none;">dog</div>
+      </div>
+    </div>
+
+    <div class="quiz-footer">
+      <span id="quiz-info">Merke dir die Vokabel, dann auf „Lösung anzeigen“.</span>
+      <div class="quiz-actions">
+        <button id="btn-quiz-exit" class="btn-quiz-ghost">Abfrage beenden</button>
+        <button id="btn-quiz-reveal" class="btn-quiz-main" disabled>Lösung anzeigen</button>
+        <button id="btn-quiz-bad" class="btn-quiz-bad" disabled>Nicht gewusst</button>
+        <button id="btn-quiz-good" class="btn-quiz-good" disabled>Gewusst</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // --- Datenmodell ---
+  const STORAGE_KEY = "vocab_trainer_photo_v1";
+  /**
+   * Vokabelstruktur:
+   * { id, foreign, native, image?: string (DataURL von der Seite) }
+   */
+  let vocabList = [];
+
+  // Quiz-State
+  let quizOrder = [];
+  let quizIndex = 0;
+  let quizKnown = 0;
+  let quizUnknown = 0;
+  let currentVocabId = null;
+
+  // --- DOM-Referenzen ---
+  const badgeCount = document.getElementById("badge-count");
+  const footerStatus = document.getElementById("footer-status");
+
+  const pageImageInput = document.getElementById("page-image");
+  const btnOcr = document.getElementById("btn-ocr");
+  const ocrTextArea = document.getElementById("ocr-text");
+  const btnImport = document.getElementById("btn-import");
+
+  const manualForeign = document.getElementById("manual-foreign");
+  const manualNative = document.getElementById("manual-native");
+  const btnManualAdd = document.getElementById("btn-manual-add");
+  const btnClearAll = document.getElementById("btn-clear-all");
+
+  const vocabListEl = document.getElementById("vocab-list");
+  const btnStartQuiz = document.getElementById("btn-start-quiz");
+
+  // Quiz-Overlay
+  const quizOverlay = document.getElementById("quiz-overlay");
+  const quizPosEl = document.getElementById("quiz-pos");
+  const quizTotalEl = document.getElementById("quiz-total");
+  const quizKnownEl = document.getElementById("quiz-known");
+  const quizUnknownEl = document.getElementById("quiz-unknown");
+  const quizLabelEl = document.getElementById("quiz-label");
+  const quizWordEl = document.getElementById("quiz-word");
+  const quizImageEl = document.getElementById("quiz-image");
+  const quizTranslationEl = document.getElementById("quiz-translation");
+  const quizInfoEl = document.getElementById("quiz-info");
+  const quizEmptyEl = document.getElementById("quiz-empty");
+  const quizActiveEl = document.getElementById("quiz-active");
+
+  const btnQuizExit = document.getElementById("btn-quiz-exit");
+  const btnQuizReveal = document.getElementById("btn-quiz-reveal");
+  const btnQuizGood = document.getElementById("btn-quiz-good");
+  const btnQuizBad = document.getElementById("btn-quiz-bad");
+
+  // --- Helper ---
+  function setStatus(msg) {
+    footerStatus.textContent = msg;
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g,"&amp;")
+      .replace(/</g,"&lt;")
+      .replace(/>/g,"&gt;")
+      .replace(/"/g,"&quot;")
+      .replace(/'/g,"&#039;");
+  }
+
+  function updateBadge() {
+    const count = vocabList.length;
+    if (count === 1) {
+      badgeCount.textContent = "1 Vokabel gespeichert";
+    } else {
+      badgeCount.textContent = count + " Vokabeln gespeichert";
+    }
+  }
+
+  function saveToStorage() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(vocabList));
+    } catch (e) {
+      console.warn("localStorage Save Error", e);
+    }
+    updateBadge();
+  }
+
+  function loadFromStorage() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          vocabList = parsed;
+        }
+      }
+    } catch (e) {
+      console.warn("localStorage Load Error", e);
+    }
+    updateBadge();
+    renderVocabList();
+  }
+
+  function renderVocabList() {
+    if (!vocabList.length) {
+      vocabListEl.innerHTML =
+        '<div class="list-empty">Noch keine Vokabeln gespeichert. Erfasse links ein Foto oder füge manuell Vokabeln hinzu.</div>';
+      return;
+    }
+    const items = vocabList.map(v => {
+      const imgPill = v.image ? '<span class="pill">Bild</span>' : "";
+      return `<li>
+                <span><span class="term">${escapeHtml(v.foreign)}</span> · ${escapeHtml(v.native)}</span>
+                ${imgPill}
+              </li>`;
+    }).join("");
+    vocabListEl.innerHTML = `<ul>${items}</ul>`;
+  }
+
+  function addVocab(foreign, native, imageDataUrl) {
+    if (!foreign.trim() || !native.trim()) return;
+    vocabList.push({
+      id: Date.now() + "-" + Math.random().toString(16).slice(2),
+      foreign: foreign.trim(),
+      native: native.trim(),
+      image: imageDataUrl || null
+    });
+    saveToStorage();
+    renderVocabList();
+  }
+
+  // --- OCR-Aktion ---
+  btnOcr.addEventListener("click", async () => {
+    const file = pageImageInput.files[0];
+    if (!file) {
+      alert("Bitte zuerst ein Foto der Buchseite auswählen.");
+      return;
+    }
+    setStatus("OCR läuft – Bild wird ausgewertet...");
+    btnOcr.disabled = true;
+
+    try {
+      const imageUrl = URL.createObjectURL(file);
+      const result = await Tesseract.recognize(imageUrl, "eng+deu", {
+        logger: m => {
+          // optional console.log(m);
+        }
+      });
+      const text = result.data.text || "";
+      ocrTextArea.value = text.trim();
+      setStatus("OCR abgeschlossen. Text wurde übernommen – bitte kurz kontrollieren.");
+    } catch (e) {
+      console.error(e);
+      alert("Beim Auswerten des Bildes ist ein Fehler aufgetreten.");
+      setStatus("Fehler bei der OCR.");
+    } finally {
+      btnOcr.disabled = false;
+    }
+  });
+
+  // --- OCR-Text in Vokabeln übernehmen ---
+  btnImport.addEventListener("click", () => {
+    const text = ocrTextArea.value || "";
+    if (!text.trim()) {
+      alert("Es liegt kein Text zur Auswertung vor.");
+      return;
+    }
+
+    const lines = text.split(/\r?\n/);
+    let imported = 0;
+
+    lines.forEach(line => {
+      const cleaned = line.trim();
+      if (!cleaned) return;
+
+      // Split nach gängigen Trennzeichen
+      const parts = cleaned.split(/[-:;–—]/);
+      if (parts.length < 2) return;
+
+      const foreign = parts[0].trim();
+      const native = parts.slice(1).join(" ").trim();
+      if (!foreign || !native) return;
+
+      addVocab(foreign, native, null);
+      imported++;
+    });
+
+    if (!imported) {
+      alert("Es konnten keine Vokabeln erkannt werden. Prüfe das Format der Zeilen (z.B. „word - bedeutung“).");
+      setStatus("Keine Vokabeln aus dem OCR-Text erkannt.");
+    } else {
+      setStatus(imported + " Vokabeln aus OCR-Text importiert.");
+    }
+  });
+
+  // --- Manuelle Vokabel hinzufügen ---
+  btnManualAdd.addEventListener("click", () => {
+    const f = manualForeign.value.trim();
+    const n = manualNative.value.trim();
+    if (!f || !n) return;
+
+    addVocab(f, n, null);
+    manualForeign.value = "";
+    manualNative.value = "";
+    manualForeign.focus();
+    setStatus("Vokabel manuell hinzugefügt.");
+  });
+
+  // --- Alles löschen ---
+  btnClearAll.addEventListener("click", () => {
+    if (!vocabList.length) return;
+    const ok = confirm("Alle Vokabeln wirklich löschen? Dieser Schritt kann nicht rückgängig gemacht werden.");
+    if (!ok) return;
+    vocabList = [];
+    saveToStorage();
+    renderVocabList();
+    setStatus("Alle Vokabeln gelöscht.");
+  });
+
+  // --- Quiz-Logik ---
+  function shuffleArray(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+  }
+
+  function openQuiz() {
+    if (!vocabList.length) {
+      alert("Es sind noch keine Vokabeln gespeichert. Bitte erst Vokabeln erfassen.");
+      return;
+    }
+
+    quizOrder = vocabList.map((_, i) => i);
+    shuffleArray(quizOrder);
+    quizIndex = 0;
+    quizKnown = 0;
+    quizUnknown = 0;
+    currentVocabId = null;
+
+    quizTotalEl.textContent = vocabList.length;
+    quizKnownEl.textContent = "0";
+    quizUnknownEl.textContent = "0";
+
+    quizEmptyEl.style.display = "none";
+    quizActiveEl.style.display = "block";
+    btnQuizReveal.disabled = false;
+    btnQuizGood.disabled = true;
+    btnQuizBad.disabled = true;
+
+    quizOverlay.style.display = "flex";
+    document.body.style.overflow = "hidden";
+
+    showCurrentCard();
+    quizInfoEl.textContent = "Merke dir die Vokabel, dann auf „Lösung anzeigen“.";
+  }
+
+  function closeQuiz() {
+    quizOverlay.style.display = "none";
+    document.body.style.overflow = "";
+    setStatus("Abfrage beendet.");
+  }
+
+  function showCurrentCard() {
+    if (quizIndex >= quizOrder.length) {
+      // Runde abgeschlossen
+      quizPosEl.textContent = quizOrder.length;
+      quizInfoEl.textContent = `Runde beendet. Gewusst: ${quizKnown} · Nicht gewusst: ${quizUnknown}.`;
+      btnQuizReveal.disabled = true;
+      btnQuizGood.disabled = true;
+      btnQuizBad.disabled = true;
+      return;
+    }
+
+    const idx = quizOrder[quizIndex];
+    const v = vocabList[idx];
+    currentVocabId = v.id;
+
+    quizPosEl.textContent = quizIndex + 1;
+    quizWordEl.textContent = v.foreign || "";
+    quizTranslationEl.textContent = v.native || "";
+    quizTranslationEl.style.display = "none";
+
+    if (v.image) {
+      quizImageEl.src = v.image;
+      quizImageEl.style.display = "block";
+    } else {
+      quizImageEl.style.display = "none";
+    }
+
+    quizLabelEl.textContent = "Fremdsprache → Bedeutung";
+    btnQuizReveal.disabled = false;
+    btnQuizGood.disabled = true;
+    btnQuizBad.disabled = true;
+    quizInfoEl.textContent = "Merke dir die Vokabel, dann auf „Lösung anzeigen“.";
+  }
+
+  function revealQuizAnswer() {
+    if (!currentVocabId) return;
+    quizTranslationEl.style.display = "inline-flex";
+    btnQuizGood.disabled = false;
+    btnQuizBad.disabled = false;
+    btnQuizReveal.disabled = true;
+    quizInfoEl.textContent = "Jetzt markieren, ob du die Vokabel wusstest.";
+  }
+
+  function markQuizAnswer(known) {
+    if (!currentVocabId) return;
+    if (known) {
+      quizKnown++;
+      quizKnownEl.textContent = quizKnown;
+    } else {
+      quizUnknown++;
+      quizUnknownEl.textContent = quizUnknown;
+    }
+
+    quizIndex++;
+    showCurrentCard();
+  }
+
+  // --- Quiz-Events ---
+  btnStartQuiz.addEventListener("click", openQuiz);
+  btnQuizExit.addEventListener("click", closeQuiz);
+  btnQuizReveal.addEventListener("click", revealQuizAnswer);
+  btnQuizGood.addEventListener("click", () => markQuizAnswer(true));
+  btnQuizBad.addEventListener("click", () => markQuizAnswer(false));
+
+  // --- Initial ---
+  loadFromStorage();
+  setStatus("bereit");
+</script>
+</body>
+</html>
